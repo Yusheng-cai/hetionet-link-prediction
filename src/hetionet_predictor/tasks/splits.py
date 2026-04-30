@@ -13,6 +13,7 @@ class PredictionTask:
     disease_id: str
     relation: TargetRelationConfig
     positive_edge_ids: set[int]
+    positive_pairs: frozenset[tuple[str, str]]
     candidate_ids: tuple[str, ...]
 
 
@@ -28,15 +29,28 @@ def build_prediction_tasks(
     config: ProjectConfig,
 ) -> tuple[PredictionTask, ...]:
     tasks: list[PredictionTask] = []
+    node_by_id = bundle.node_by_id
     for disease_id in config.disease_panel:
-        if disease_id not in bundle.node_by_id:
+        if disease_id not in node_by_id:
             raise KeyError(f"Configured disease not found in graph: {disease_id}")
+        if node_by_id[disease_id].kind != "Disease":
+            raise ValueError(f"Configured disease is not kind Disease: {disease_id}")
         for relation in config.target_relations:
-            positives = {
-                edge.edge_id
+            matching_edges = tuple(
+                edge
                 for edge in bundle.edges
                 if _edge_matches_disease_relation(edge, disease_id, relation)
-            }
+            )
+            positives = {edge.edge_id for edge in matching_edges}
+            minimum = config.splits.minimum_edges_per_disease_relation
+            if len(positives) < minimum:
+                raise ValueError(
+                    f"Task {relation.name}:{disease_id} has {len(positives)} positives, "
+                    f"fewer positives than minimum {minimum}"
+                )
+            positive_pairs = frozenset(
+                _edge_pair_for_relation(edge, relation) for edge in matching_edges
+            )
             candidates = tuple(
                 sorted(
                     node.id
@@ -50,6 +64,7 @@ def build_prediction_tasks(
                     disease_id=disease_id,
                     relation=relation,
                     positive_edge_ids=positives,
+                    positive_pairs=positive_pairs,
                     candidate_ids=candidates,
                 )
             )
@@ -63,16 +78,21 @@ def split_target_edges(
     test_fraction: float,
     seed: int,
 ) -> SplitBundle:
+    _validate_split_fractions(validation_fraction, test_fraction)
     rng = random.Random(seed)
     validation_ids: set[int] = set()
     test_ids: set[int] = set()
+    assigned_ids: set[int] = set()
     for task in tasks:
-        edge_ids = sorted(task.positive_edge_ids)
+        edge_ids = sorted(task.positive_edge_ids - assigned_ids)
         rng.shuffle(edge_ids)
         validation_count = int(len(edge_ids) * validation_fraction)
         test_count = int(len(edge_ids) * test_fraction)
-        validation_ids.update(edge_ids[:validation_count])
-        test_ids.update(edge_ids[validation_count : validation_count + test_count])
+        task_validation_ids = set(edge_ids[:validation_count])
+        task_test_ids = set(edge_ids[validation_count : validation_count + test_count])
+        validation_ids.update(task_validation_ids)
+        test_ids.update(task_test_ids)
+        assigned_ids.update(task_validation_ids | task_test_ids)
     removed = validation_ids | test_ids
     return SplitBundle(
         training_bundle=bundle.without_edges(removed),
@@ -92,7 +112,7 @@ def negative_pairs_for_task(
         _edge_pair_for_relation(edge, task.relation)
         for edge in bundle.edges
         if edge.kind == task.relation.kind
-    }
+    } | set(task.positive_pairs)
     disease_id = task.disease_id
     negatives: list[tuple[str, str]] = []
     candidates = list(task.candidate_ids)
@@ -114,6 +134,15 @@ def candidate_pair(
     relation: TargetRelationConfig,
 ) -> tuple[str, str]:
     return _candidate_disease_pair(candidate_id, disease_id, relation)
+
+
+def _validate_split_fractions(validation_fraction: float, test_fraction: float) -> None:
+    if validation_fraction < 0 or test_fraction < 0:
+        raise ValueError("split fractions must be between 0 and 1")
+    if validation_fraction > 1 or test_fraction > 1:
+        raise ValueError("split fractions must be between 0 and 1")
+    if validation_fraction + test_fraction > 1:
+        raise ValueError("split fractions must sum to 1 or less")
 
 
 def _edge_matches_disease_relation(
