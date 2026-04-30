@@ -62,6 +62,8 @@ def disease_neighborhood_summary(
     disease_id: str,
     hop_limit: int = 1,
 ) -> DiseaseNeighborhoodSummary:
+    if hop_limit < 0:
+        raise ValueError("hop_limit must be >= 0")
     if disease_id not in bundle.node_by_id:
         raise KeyError(f"Disease node not found: {disease_id}")
     if bundle.node_by_id[disease_id].kind != "Disease":
@@ -79,16 +81,13 @@ def disease_neighborhood_summary(
                 queue.append((neighbor_id, depth + 1))
 
     neighbor_ids = sorted(visited - {disease_id})
+    included_node_ids = {disease_id, *neighbor_ids}
     node_by_id = bundle.node_by_id
     neighbor_counts = Counter(node_by_id[node_id].kind for node_id in neighbor_ids)
     relation_counts = Counter(
         edge.kind
         for edge in bundle.edges
-        if (
-            edge.source == disease_id
-            or edge.target == disease_id
-            or (edge.source in neighbor_ids and edge.target in neighbor_ids)
-        )
+        if edge.source in included_node_ids and edge.target in included_node_ids
     )
     return DiseaseNeighborhoodSummary(
         disease_id=disease_id,
