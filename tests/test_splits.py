@@ -5,6 +5,7 @@ import pytest
 
 from hetionet_predictor.config import load_config
 from hetionet_predictor.data.hetionet_io import load_hetionet_json
+from hetionet_predictor.data.schemas import EdgeRecord, GraphBundle, NodeRecord
 from hetionet_predictor.tasks.splits import (
     PredictionTask,
     build_prediction_tasks,
@@ -39,6 +40,54 @@ def test_build_prediction_tasks_resolves_positive_edges():
     d1_ctd = next(task for task in tasks if task.name == "compound_treats_disease:Disease::D1")
     assert d1_ctd.positive_edge_ids == {0}
     assert "Compound::C3" in d1_ctd.candidate_ids
+
+
+def test_default_config_resolves_real_json_verb_edge_kinds():
+    bundle = GraphBundle(
+        nodes=(
+            NodeRecord(
+                id="Compound::DB0001",
+                name="compound",
+                kind="Compound",
+                properties={},
+            ),
+            NodeRecord(
+                id="Disease::DOID:0050156",
+                name="idiopathic pulmonary fibrosis",
+                kind="Disease",
+                properties={},
+            ),
+            NodeRecord(id="Gene::1", name="gene", kind="Gene", properties={}),
+        ),
+        edges=(
+            EdgeRecord(
+                edge_id=0,
+                source="Compound::DB0001",
+                target="Disease::DOID:0050156",
+                kind="treats",
+                direction="forward",
+                properties={},
+            ),
+        ),
+        metadata={},
+    )
+    default_config = load_config(Path("configs/default.yaml"))
+    config = replace(
+        default_config,
+        disease_panel=("Disease::DOID:0050156",),
+        target_relations=(default_config.target_relations[0],),
+        splits=replace(
+            default_config.splits,
+            minimum_edges_per_disease_relation=1,
+        ),
+    )
+
+    tasks = build_prediction_tasks(bundle, config)
+
+    assert tasks[0].positive_edge_ids == {0}
+    assert tasks[0].positive_pairs == frozenset(
+        {("Compound::DB0001", "Disease::DOID:0050156")}
+    )
 
 
 def test_split_target_edges_removes_held_out_edges_from_training_graph():

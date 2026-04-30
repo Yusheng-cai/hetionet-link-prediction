@@ -53,6 +53,8 @@ class ProjectConfig:
 def load_config(path: Path) -> ProjectConfig:
     if not path.exists():
         raise FileNotFoundError(f"Config file not found: {path}")
+    config_path = path.resolve()
+    base_dir = _config_base_dir(config_path)
     try:
         loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as exc:
@@ -73,11 +75,20 @@ def load_config(path: Path) -> ProjectConfig:
     return ProjectConfig(
         random_seed=_as_int(path, "random_seed", _required(path, raw, "random_seed")),
         data=DataConfig(
-            raw_dir=Path(str(_required(path, data, "data.raw_dir"))),
-            processed_dir=Path(str(_required(path, data, "data.processed_dir"))),
-            github_json_bz2=Path(str(_required(path, data, "data.github_json_bz2"))),
-            extracted_json=Path(str(_required(path, data, "data.extracted_json"))),
-            processed_bundle=Path(str(_required(path, data, "data.processed_bundle"))),
+            raw_dir=_resolve_path(base_dir, _required(path, data, "data.raw_dir")),
+            processed_dir=_resolve_path(base_dir, _required(path, data, "data.processed_dir")),
+            github_json_bz2=_resolve_path(
+                base_dir,
+                _required(path, data, "data.github_json_bz2"),
+            ),
+            extracted_json=_resolve_path(
+                base_dir,
+                _required(path, data, "data.extracted_json"),
+            ),
+            processed_bundle=_resolve_path(
+                base_dir,
+                _required(path, data, "data.processed_bundle"),
+            ),
         ),
         disease_panel=tuple(
             str(item)
@@ -111,7 +122,10 @@ def load_config(path: Path) -> ProjectConfig:
             ),
         ),
         models=dict(_require_mapping(path, _required(path, raw, "models"), "models")),
-        outputs=dict(_require_mapping(path, _required(path, raw, "outputs"), "outputs")),
+        outputs=_parse_outputs(
+            base_dir,
+            _require_mapping(path, _required(path, raw, "outputs"), "outputs"),
+        ),
     )
 
 
@@ -135,6 +149,27 @@ def _parse_target_relation(
         )
     except ValueError as exc:
         raise _invalid(path, f"{field}.direction {exc}") from exc
+
+
+def _config_base_dir(config_path: Path) -> Path:
+    if config_path.parent.name == "configs":
+        return config_path.parent.parent
+    return config_path.parent
+
+
+def _resolve_path(base_dir: Path, value: object) -> Path:
+    path = Path(str(value))
+    if path.is_absolute():
+        return path
+    return (base_dir / path).resolve()
+
+
+def _parse_outputs(base_dir: Path, outputs: dict[str, Any]) -> dict[str, Any]:
+    parsed = dict(outputs)
+    for key, value in outputs.items():
+        if key.endswith("_dir"):
+            parsed[key] = _resolve_path(base_dir, value)
+    return parsed
 
 
 def _required(path: Path, mapping: dict[str, Any], field: str) -> Any:

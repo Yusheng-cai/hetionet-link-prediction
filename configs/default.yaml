@@ -16,15 +16,15 @@ disease_panel:
 
 target_relations:
   - name: compound_treats_disease
-    kind: CtD
+    kind: treats
     candidate_type: Compound
     direction: candidate_to_disease
   - name: compound_palliates_disease
-    kind: CpD
+    kind: palliates
     candidate_type: Compound
     direction: candidate_to_disease
   - name: disease_associates_gene
-    kind: DaG
+    kind: associates
     candidate_type: Gene
     direction: disease_to_candidate
 
