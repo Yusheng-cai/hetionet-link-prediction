@@ -1,0 +1,53 @@
+random_seed: 13
+
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  github_json_bz2: data/raw/hetionet-v1.0.json.bz2
+  extracted_json: data/raw/hetionet-v1.0.0.json
+  processed_bundle: data/processed/hetionet-v1.0.0.bundle.pkl
+
+disease_panel:
+  - Disease::D1
+  - Disease::D2
+
+target_relations:
+  - name: compound_treats_disease
+    kind: CtD
+    candidate_type: Compound
+    direction: candidate_to_disease
+  - name: compound_palliates_disease
+    kind: CpD
+    candidate_type: Compound
+    direction: candidate_to_disease
+  - name: disease_associates_gene
+    kind: DaG
+    candidate_type: Gene
+    direction: disease_to_candidate
+
+splits:
+  validation_fraction: 0.2
+  test_fraction: 0.2
+  minimum_edges_per_disease_relation: 1
+  negatives_per_positive: 5
+
+models:
+  spectral:
+    dimensions: 16
+  node2vec:
+    dimensions: 16
+    walk_length: 10
+    walks_per_node: 5
+    window: 5
+    p: 1.0
+    q: 1.0
+    epochs: 5
+  gcn:
+    hidden_channels: 32
+    epochs: 25
+    learning_rate: 0.01
+    device: auto
+
+outputs:
+  results_dir: results
+  reports_dir: reports

@@ -8,8 +8,11 @@ data:
   processed_bundle: data/processed/hetionet-v1.0.0.bundle.pkl
 
 disease_panel:
-  - Disease::D1
-  - Disease::D2
+  - Disease::DOID:0050156 # idiopathic pulmonary fibrosis
+  - Disease::DOID:2377 # multiple sclerosis
+  - Disease::DOID:14330 # Parkinson's disease
+  - Disease::DOID:9351 # diabetes mellitus
+  - Disease::DOID:8398 # osteoarthritis
 
 target_relations:
   - name: compound_treats_disease

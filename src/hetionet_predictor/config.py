@@ -53,37 +53,124 @@ class ProjectConfig:
 def load_config(path: Path) -> ProjectConfig:
     if not path.exists():
         raise FileNotFoundError(f"Config file not found: {path}")
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    target_relations = tuple(
-        TargetRelationConfig(
-            name=str(item["name"]),
-            kind=str(item["kind"]),
-            candidate_type=str(item["candidate_type"]),
-            direction=str(item["direction"]),
-        )
-        for item in raw["target_relations"]
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise _invalid(path, f"YAML parse error: {exc}") from exc
+
+    raw = _require_mapping(path, loaded, "root")
+    data = _require_mapping(path, _required(path, raw, "data"), "data")
+    splits = _require_mapping(path, _required(path, raw, "splits"), "splits")
+    target_relation_items = _require_sequence(
+        path,
+        _required(path, raw, "target_relations"),
+        "target_relations",
     )
-    data = raw["data"]
-    splits = raw["splits"]
+    target_relations = tuple(
+        _parse_target_relation(path, index, item)
+        for index, item in enumerate(target_relation_items)
+    )
     return ProjectConfig(
-        random_seed=int(raw["random_seed"]),
+        random_seed=_as_int(path, "random_seed", _required(path, raw, "random_seed")),
         data=DataConfig(
-            raw_dir=Path(data["raw_dir"]),
-            processed_dir=Path(data["processed_dir"]),
-            github_json_bz2=Path(data["github_json_bz2"]),
-            extracted_json=Path(data["extracted_json"]),
-            processed_bundle=Path(data["processed_bundle"]),
+            raw_dir=Path(str(_required(path, data, "data.raw_dir"))),
+            processed_dir=Path(str(_required(path, data, "data.processed_dir"))),
+            github_json_bz2=Path(str(_required(path, data, "data.github_json_bz2"))),
+            extracted_json=Path(str(_required(path, data, "data.extracted_json"))),
+            processed_bundle=Path(str(_required(path, data, "data.processed_bundle"))),
         ),
-        disease_panel=tuple(str(item) for item in raw["disease_panel"]),
+        disease_panel=tuple(
+            str(item)
+            for item in _require_sequence(
+                path,
+                _required(path, raw, "disease_panel"),
+                "disease_panel",
+            )
+        ),
         target_relations=target_relations,
         splits=SplitConfig(
-            validation_fraction=float(splits["validation_fraction"]),
-            test_fraction=float(splits["test_fraction"]),
-            minimum_edges_per_disease_relation=int(
-                splits["minimum_edges_per_disease_relation"]
+            validation_fraction=_as_float(
+                path,
+                "splits.validation_fraction",
+                _required(path, splits, "splits.validation_fraction"),
             ),
-            negatives_per_positive=int(splits["negatives_per_positive"]),
+            test_fraction=_as_float(
+                path,
+                "splits.test_fraction",
+                _required(path, splits, "splits.test_fraction"),
+            ),
+            minimum_edges_per_disease_relation=_as_int(
+                path,
+                "splits.minimum_edges_per_disease_relation",
+                _required(path, splits, "splits.minimum_edges_per_disease_relation"),
+            ),
+            negatives_per_positive=_as_int(
+                path,
+                "splits.negatives_per_positive",
+                _required(path, splits, "splits.negatives_per_positive"),
+            ),
         ),
-        models=dict(raw["models"]),
-        outputs=dict(raw["outputs"]),
+        models=dict(_require_mapping(path, _required(path, raw, "models"), "models")),
+        outputs=dict(_require_mapping(path, _required(path, raw, "outputs"), "outputs")),
     )
+
+
+def _parse_target_relation(
+    path: Path,
+    index: int,
+    item: object,
+) -> TargetRelationConfig:
+    field = f"target_relations[{index}]"
+    relation = _require_mapping(path, item, field)
+    name = str(_required(path, relation, f"{field}.name"))
+    kind = str(_required(path, relation, f"{field}.kind"))
+    candidate_type = str(_required(path, relation, f"{field}.candidate_type"))
+    direction = str(_required(path, relation, f"{field}.direction"))
+    try:
+        return TargetRelationConfig(
+            name=name,
+            kind=kind,
+            candidate_type=candidate_type,
+            direction=direction,
+        )
+    except ValueError as exc:
+        raise _invalid(path, f"{field}.direction {exc}") from exc
+
+
+def _required(path: Path, mapping: dict[str, Any], field: str) -> Any:
+    key = field.rsplit(".", maxsplit=1)[-1]
+    if key not in mapping:
+        raise _invalid(path, f"missing required field {field}")
+    return mapping[key]
+
+
+def _require_mapping(path: Path, value: object, field: str) -> dict[str, Any]:
+    if value is None:
+        raise _invalid(path, "empty YAML" if field == "root" else f"{field} must be a mapping")
+    if not isinstance(value, dict):
+        raise _invalid(path, f"{field} must be a mapping")
+    return value
+
+
+def _require_sequence(path: Path, value: object, field: str) -> list[Any]:
+    if not isinstance(value, list):
+        raise _invalid(path, f"{field} must be a list")
+    return value
+
+
+def _as_int(path: Path, field: str, value: object) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError) as exc:
+        raise _invalid(path, f"{field} must be an integer") from exc
+
+
+def _as_float(path: Path, field: str, value: object) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError) as exc:
+        raise _invalid(path, f"{field} must be a number") from exc
+
+
+def _invalid(path: Path, message: str) -> ValueError:
+    return ValueError(f"Invalid config {path}: {message}")
