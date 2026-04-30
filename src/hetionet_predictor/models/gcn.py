@@ -74,7 +74,7 @@ def build_heterodata(bundle: GraphBundle):
     return data, node_maps
 
 
-def build_encoder(data, hidden_channels: int):
+def build_encoder(edge_types, hidden_channels: int):
     pyg = _require_pyg()
     nn = pyg["nn"]
     HeteroConv = pyg["HeteroConv"]
@@ -83,15 +83,12 @@ def build_encoder(data, hidden_channels: int):
     class _HeteroGCNEncoder(nn.Module):
         def __init__(self) -> None:
             super().__init__()
-            self.projections = nn.ModuleDict(
-                {node_type: nn.Linear(1, hidden_channels) for node_type in data.node_types}
-            )
             self.convs = nn.ModuleList(
                 [
                     HeteroConv(
                         {
                             edge_type: SAGEConv((-1, -1), hidden_channels)
-                            for edge_type in data.edge_types
+                            for edge_type in edge_types
                         },
                         aggr="sum",
                     )
@@ -100,10 +97,6 @@ def build_encoder(data, hidden_channels: int):
 
         def forward(self, x_dict, edge_index_dict):
             torch = _require_pyg()["torch"]
-            x_dict = {
-                node_type: self.projections[node_type](features)
-                for node_type, features in x_dict.items()
-            }
             for conv in self.convs:
                 updated = conv(x_dict, edge_index_dict)
                 x_dict = {
@@ -147,7 +140,10 @@ class HeteroGCNLinkPredictor(LinkPredictor):
         self.data, self.node_maps = build_heterodata(bundle)
         self.node_types_by_id = {node.id: node.kind for node in bundle.nodes}
         self.data = self.data.to(self.device_name)
-        self.encoder = build_encoder(self.data, self.hidden_channels).to(self.device_name)
+        self.encoder = build_encoder(
+            self.data.edge_types,
+            self.hidden_channels,
+        ).to(self.device_name)
 
         optimizer = torch.optim.Adam(self.encoder.parameters(), lr=self.learning_rate)
         self.encoder.train()

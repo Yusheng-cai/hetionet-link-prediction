@@ -1,3 +1,4 @@
+import inspect
 from pathlib import Path
 
 import pytest
@@ -6,10 +7,18 @@ from hetionet_predictor.config import load_config
 from hetionet_predictor.data.hetionet_io import load_hetionet_json
 from hetionet_predictor.models.gcn import (
     HeteroGCNLinkPredictor,
+    build_encoder,
     build_heterodata,
     pyg_available,
 )
 from hetionet_predictor.tasks.splits import build_prediction_tasks
+
+
+def test_build_encoder_public_signature_uses_edge_types():
+    assert tuple(inspect.signature(build_encoder).parameters) == (
+        "edge_types",
+        "hidden_channels",
+    )
 
 
 def test_gcn_predictor_reports_missing_dependency_when_pyg_unavailable():
