@@ -1,0 +1,17 @@
+.DS_Store
+.ruff_cache/
+.pytest_cache/
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+data/raw/
+data/processed/
+results/
+reports/*.md
+reports/*.html
+reports/*.csv
+reports/*.parquet
+reports/figures/
+.superpowers/

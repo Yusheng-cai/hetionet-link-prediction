@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "hetionet-predictor"
+version = "0.1.0"
+description = "Disease-centered link prediction on Hetionet"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "gensim>=4.3",
+  "jinja2>=3.1",
+  "matplotlib>=3.8",
+  "networkx>=3.2",
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "pyyaml>=6.0",
+  "scikit-learn>=1.4",
+  "scipy>=1.11",
+  "seaborn>=0.13",
+  "tqdm>=4.66",
+]
+
+[project.optional-dependencies]
+dev = [
+  "ipykernel>=6.29",
+  "jupyter>=1.0",
+  "nbformat>=5.10",
+  "pytest>=8.0",
+  "ruff>=0.4",
+]
+gcn = [
+  "torch>=2.3",
+  "torch-geometric>=2.5",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
