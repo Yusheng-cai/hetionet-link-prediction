@@ -1,0 +1,29 @@
+{
+  "metadata": {
+    "name": "tiny_hetionet",
+    "version": "fixture"
+  },
+  "nodes": [
+    {"identifier": "Disease::D1", "name": "Disease One", "kind": "Disease", "data": {"doid": "D1"}},
+    {"identifier": "Disease::D2", "name": "Disease Two", "kind": "Disease", "data": {"doid": "D2"}},
+    {"identifier": "Compound::C1", "name": "Compound One", "kind": "Compound", "data": {"drugbank": "C1"}},
+    {"identifier": "Compound::C2", "name": "Compound Two", "kind": "Compound", "data": {"drugbank": "C2"}},
+    {"identifier": "Compound::C3", "name": "Compound Three", "kind": "Compound", "data": {"drugbank": "C3"}},
+    {"identifier": "Gene::G1", "name": "Gene One", "kind": "Gene", "data": {"entrez": "G1"}},
+    {"identifier": "Gene::G2", "name": "Gene Two", "kind": "Gene", "data": {"entrez": "G2"}},
+    {"identifier": "Pathway::P1", "name": "Pathway One", "kind": "Pathway", "data": {}},
+    {"identifier": "Symptom::S1", "name": "Symptom One", "kind": "Symptom", "data": {}}
+  ],
+  "edges": [
+    {"source_id": "Compound::C1", "target_id": "Disease::D1", "kind": "CtD", "direction": "forward", "data": {"source": "fixture"}},
+    {"source_id": "Compound::C2", "target_id": "Disease::D1", "kind": "CpD", "direction": "forward", "data": {"source": "fixture"}},
+    {"source_id": "Compound::C2", "target_id": "Disease::D2", "kind": "CtD", "direction": "forward", "data": {"source": "fixture"}},
+    {"source_id": "Disease::D1", "target_id": "Gene::G1", "kind": "DaG", "direction": "forward", "data": {"source": "fixture"}},
+    {"source_id": "Disease::D1", "target_id": "Gene::G2", "kind": "DaG", "direction": "forward", "data": {"source": "fixture"}},
+    {"source_id": "Disease::D2", "target_id": "Gene::G2", "kind": "DaG", "direction": "forward", "data": {"source": "fixture"}},
+    {"source_id": "Gene::G1", "target_id": "Pathway::P1", "kind": "GpPW", "direction": "forward", "data": {"source": "fixture"}},
+    {"source_id": "Gene::G2", "target_id": "Pathway::P1", "kind": "GpPW", "direction": "forward", "data": {"source": "fixture"}},
+    {"source_id": "Disease::D1", "target_id": "Symptom::S1", "kind": "DpS", "direction": "forward", "data": {"source": "fixture"}},
+    {"source_id": "Compound::C3", "target_id": "Gene::G1", "kind": "CbG", "direction": "forward", "data": {"source": "fixture"}}
+  ]
+}
