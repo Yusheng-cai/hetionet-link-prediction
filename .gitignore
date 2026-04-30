@@ -13,5 +13,6 @@ reports/*.md
 reports/*.html
 reports/*.csv
 reports/*.parquet
+reports/smoke/
 reports/figures/
 .superpowers/

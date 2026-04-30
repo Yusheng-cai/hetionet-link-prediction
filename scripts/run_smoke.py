@@ -21,8 +21,10 @@ SMOKE_TASK_NAME = "compound_treats_disease:Disease::D1"
 
 
 def run_smoke(output_dir: Path | None = None) -> dict[str, object]:
-    config = load_config(Path("configs/fixture.yaml"))
-    bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
+    config_path = ROOT / "configs/fixture.yaml"
+    fixture_path = ROOT / "data/fixtures/tiny_hetionet.json"
+    config = load_config(config_path)
+    bundle = load_hetionet_json(fixture_path)
     tasks = build_prediction_tasks(bundle, config)
     split = split_target_edges(
         bundle,
@@ -55,7 +57,7 @@ def run_smoke(output_dir: Path | None = None) -> dict[str, object]:
         .score(task),
     ]
 
-    report_dir = output_dir or Path(str(config.outputs.get("reports_dir", "reports"))) / "smoke"
+    report_dir = output_dir or _default_report_dir(config.outputs.get("reports_dir", "reports"))
     report_path = write_disease_report(
         disease_id=task.disease_id,
         predictions=predictions,
@@ -93,6 +95,13 @@ def _find_task(tasks: tuple[Any, ...], name: str) -> Any:
 
 def _ranking_path_for_report(report_path: Path) -> Path:
     return report_path.with_name(f"{report_path.stem}_rankings.csv")
+
+
+def _default_report_dir(configured_reports_dir: object) -> Path:
+    reports_dir = Path(str(configured_reports_dir))
+    if not reports_dir.is_absolute():
+        reports_dir = ROOT / reports_dir
+    return reports_dir / "smoke"
 
 
 def _count_csv_rows(path: Path) -> int:
