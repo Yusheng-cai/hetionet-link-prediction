@@ -40,6 +40,8 @@ Create these files:
 - `configs/AGENTS.md`: config guidance.
 - `reports/AGENTS.md`: report output guidance.
 - `docs/workflows/*.md`: short workflow guides.
+- `scripts/create_notebooks.py`: placeholder in Task 1, replaced by reproducible notebook scaffolder in Task 11.
+- `scripts/run_smoke.py`: placeholder in Task 1, replaced by end-to-end fixture smoke run in Task 12.
 - `configs/default.yaml`: disease panel, relations, model settings, split settings, output paths.
 - `data/fixtures/tiny_hetionet.json`: deterministic test graph.
 - `src/hetionet_predictor/__init__.py`: package exports.
@@ -55,8 +57,6 @@ Create these files:
 - `src/hetionet_predictor/models/gcn.py`: PyTorch Geometric hetero GCN model.
 - `src/hetionet_predictor/evaluation/metrics.py`: ranking and classification metrics.
 - `src/hetionet_predictor/reporting/markdown.py`: Markdown and CSV report generation.
-- `scripts/create_notebooks.py`: reproducible notebook scaffolder.
-- `scripts/run_smoke.py`: end-to-end fixture smoke run.
 - `tests/*.py`: focused tests for each package layer.
 
 Modify these files:
@@ -82,6 +82,8 @@ Modify these files:
 - Create: `docs/workflows/add-prediction-model.md`
 - Create: `docs/workflows/run-evaluation-and-reports.md`
 - Create: `docs/workflows/debug-leakage.md`
+- Create: `scripts/create_notebooks.py`
+- Create: `scripts/run_smoke.py`
 - Create: `src/hetionet_predictor/__init__.py`
 - Test: `tests/test_imports.py`
 
@@ -248,6 +250,34 @@ notebooks:
 	python scripts/create_notebooks.py
 ```
 
+Create `scripts/run_smoke.py`:
+
+```python
+"""Placeholder for the fixture smoke workflow added in Task 12."""
+
+
+def main() -> None:
+    print("Smoke workflow placeholder. Real fixture smoke run is added in Task 12.")
+
+
+if __name__ == "__main__":
+    main()
+```
+
+Create `scripts/create_notebooks.py`:
+
+```python
+"""Placeholder for notebook scaffolding added in Task 11."""
+
+
+def main() -> None:
+    print("Notebook scaffolder placeholder. Real notebook generation is added in Task 11.")
+
+
+if __name__ == "__main__":
+    main()
+```
+
 - [ ] **Step 5: Create AGENTS.md files**
 
 Create `AGENTS.md`:
@@ -383,16 +413,18 @@ Run:
 
 ```bash
 pytest tests/test_imports.py -v
+make smoke
+make notebooks
 ```
 
-Expected: PASS.
+Expected: import test passes, and both placeholder commands print planned-later messages and exit successfully.
 
 - [ ] **Step 8: Commit scaffold**
 
 Run:
 
 ```bash
-git add .gitignore pyproject.toml README.md Makefile AGENTS.md src/AGENTS.md notebooks/AGENTS.md data/AGENTS.md configs/AGENTS.md reports/AGENTS.md docs/workflows src/hetionet_predictor/__init__.py tests/test_imports.py
+git add .gitignore pyproject.toml README.md Makefile AGENTS.md src/AGENTS.md notebooks/AGENTS.md data/AGENTS.md configs/AGENTS.md reports/AGENTS.md docs/workflows scripts src/hetionet_predictor/__init__.py tests/test_imports.py
 git commit -m "chore: scaffold Hetionet prediction project"
 ```
 
@@ -2436,7 +2468,7 @@ git commit -m "feat: generate disease reports"
 ## Task 11: Notebook Scaffolds
 
 **Files:**
-- Create: `scripts/create_notebooks.py`
+- Replace placeholder: `scripts/create_notebooks.py`
 - Create: `notebooks/00_download_and_parse_hetionet.ipynb`
 - Create: `notebooks/01_graph_understanding.ipynb`
 - Create: `notebooks/02_define_tasks_and_splits.ipynb`
@@ -2476,9 +2508,9 @@ Run:
 pytest tests/test_notebook_scaffold.py -v
 ```
 
-Expected: FAIL because `scripts/create_notebooks.py` does not exist.
+Expected: FAIL because the Task 1 placeholder does not define `NOTEBOOKS` or `create_notebooks`.
 
-- [ ] **Step 3: Implement notebook scaffolder**
+- [ ] **Step 3: Replace placeholder with notebook scaffolder**
 
 Create `scripts/create_notebooks.py`:
 
@@ -2573,7 +2605,7 @@ git commit -m "feat: add notebook workflow scaffolds"
 ## Task 12: Fixture Smoke Run
 
 **Files:**
-- Create: `scripts/run_smoke.py`
+- Replace placeholder: `scripts/run_smoke.py`
 - Test: `tests/test_smoke_script.py`
 
 - [ ] **Step 1: Write smoke script test**
@@ -2599,9 +2631,9 @@ Run:
 pytest tests/test_smoke_script.py -v
 ```
 
-Expected: FAIL because `scripts/run_smoke.py` does not exist.
+Expected: FAIL because the Task 1 placeholder does not define `run_smoke`.
 
-- [ ] **Step 3: Implement fixture smoke run**
+- [ ] **Step 3: Replace placeholder with fixture smoke run**
 
 Create `scripts/run_smoke.py`:
 
