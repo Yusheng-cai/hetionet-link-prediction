@@ -65,6 +65,25 @@ def test_negative_sampling_on_training_bundle_excludes_held_out_positive_pairs()
     assert negatives[0] not in task.positive_pairs
 
 
+def test_negative_sampling_zero_count_returns_empty_tuple():
+    bundle, config = _fixture_bundle_and_config()
+    tasks = build_prediction_tasks(bundle, config)
+    task = next(task for task in tasks if task.name == "compound_treats_disease:Disease::D1")
+
+    negatives = negative_pairs_for_task(bundle, task, count=0, seed=1)
+
+    assert negatives == ()
+
+
+def test_negative_sampling_rejects_negative_count():
+    bundle, config = _fixture_bundle_and_config()
+    tasks = build_prediction_tasks(bundle, config)
+    task = next(task for task in tasks if task.name == "compound_treats_disease:Disease::D1")
+
+    with pytest.raises(ValueError, match="negative count must be >= 0"):
+        negative_pairs_for_task(bundle, task, count=-1, seed=13)
+
+
 def test_dag_task_uses_candidate_disease_pair_shape_for_scoring():
     bundle, config = _fixture_bundle_and_config()
 

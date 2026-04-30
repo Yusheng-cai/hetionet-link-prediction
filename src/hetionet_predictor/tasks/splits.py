@@ -53,9 +53,11 @@ def build_prediction_tasks(
             )
             candidates = tuple(
                 sorted(
-                    node.id
-                    for node in bundle.nodes
-                    if node.kind == relation.candidate_type and node.id != disease_id
+                    {
+                        node.id
+                        for node in bundle.nodes
+                        if node.kind == relation.candidate_type and node.id != disease_id
+                    }
                 )
             )
             tasks.append(
@@ -107,6 +109,10 @@ def negative_pairs_for_task(
     count: int,
     seed: int,
 ) -> tuple[tuple[str, str], ...]:
+    if count < 0:
+        raise ValueError("negative count must be >= 0")
+    if count == 0:
+        return ()
     rng = random.Random(seed)
     existing_pairs = {
         _edge_pair_for_relation(edge, task.relation)
