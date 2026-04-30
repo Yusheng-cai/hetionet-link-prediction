@@ -2,6 +2,8 @@ import pandas as pd
 import pytest
 
 from hetionet_predictor.evaluation.metrics import (
+    auprc,
+    auroc,
     hits_at_k,
     mean_reciprocal_rank,
     rank_score_table,
@@ -13,6 +15,14 @@ def test_rank_score_table_orders_descending_scores():
     table = rank_score_table(scores)
 
     assert list(table["candidate_id"]) == ["B", "C", "A"]
+    assert list(table["rank"]) == [1, 2, 3]
+
+
+def test_rank_score_table_orders_tied_scores_by_candidate_id():
+    scores = {"C": 0.5, "A": 0.5, "B": 0.9}
+    table = rank_score_table(scores)
+
+    assert list(table["candidate_id"]) == ["B", "A", "C"]
     assert list(table["rank"]) == [1, 2, 3]
 
 
@@ -44,3 +54,29 @@ def test_hits_at_k_rejects_non_positive_k():
 
     with pytest.raises(ValueError, match="k must be positive"):
         hits_at_k(ranked, {"A"}, 0)
+
+
+def test_auroc_scores_mixed_labels():
+    assert auroc([0, 1, 0, 1], [0.1, 0.4, 0.8, 0.7]) == pytest.approx(0.5)
+
+
+def test_auprc_scores_mixed_labels():
+    assert auprc([0, 1, 0, 1], [0.1, 0.4, 0.8, 0.7]) == pytest.approx(7 / 12)
+
+
+def test_auroc_returns_zero_for_one_class_labels():
+    assert auroc([1, 1, 1], [0.9, 0.8, 0.7]) == 0.0
+
+
+def test_auprc_returns_zero_for_one_class_labels():
+    assert auprc([0, 0, 0], [0.3, 0.2, 0.1]) == 0.0
+
+
+def test_auroc_rejects_mismatched_label_and_score_lengths():
+    with pytest.raises(ValueError, match="labels and scores must have the same length"):
+        auroc([1], [0.9, 0.8])
+
+
+def test_auprc_rejects_mismatched_label_and_score_lengths():
+    with pytest.raises(ValueError, match="labels and scores must have the same length"):
+        auprc([0], [0.1, 0.2])

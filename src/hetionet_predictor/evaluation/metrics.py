@@ -4,6 +4,11 @@ import pandas as pd
 from sklearn.metrics import average_precision_score, roc_auc_score
 
 
+def _validate_label_score_lengths(labels: list[int], scores: list[float]) -> None:
+    if len(labels) != len(scores):
+        raise ValueError("labels and scores must have the same length")
+
+
 def rank_score_table(scores: dict[str, float]) -> pd.DataFrame:
     rows = [
         {"candidate_id": candidate_id, "score": float(score)}
@@ -38,12 +43,14 @@ def mean_reciprocal_rank(ranked: pd.DataFrame, positive_candidate_ids: set[str])
 
 
 def auroc(labels: list[int], scores: list[float]) -> float:
+    _validate_label_score_lengths(labels, scores)
     if len(set(labels)) < 2:
         return 0.0
     return float(roc_auc_score(labels, scores))
 
 
 def auprc(labels: list[int], scores: list[float]) -> float:
+    _validate_label_score_lengths(labels, scores)
     if len(set(labels)) < 2:
         return 0.0
     return float(average_precision_score(labels, scores))
