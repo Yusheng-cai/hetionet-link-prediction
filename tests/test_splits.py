@@ -17,11 +17,16 @@ from hetionet_predictor.tasks.splits import (
 def _fixture_bundle_and_config():
     bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
     config = load_config(Path("configs/fixture.yaml"))
-    config = replace(
-        config,
-        splits=replace(config.splits, minimum_edges_per_disease_relation=0),
-    )
     return bundle, config
+
+
+def test_fixture_config_builds_prediction_tasks_without_overrides():
+    bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
+    config = load_config(Path("configs/fixture.yaml"))
+
+    tasks = build_prediction_tasks(bundle, config)
+
+    assert tasks
 
 
 def test_build_prediction_tasks_resolves_positive_edges():
@@ -106,6 +111,10 @@ def test_build_prediction_tasks_rejects_configured_non_disease_node():
 def test_build_prediction_tasks_rejects_underpowered_relation():
     bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
     config = load_config(Path("configs/fixture.yaml"))
+    config = replace(
+        config,
+        splits=replace(config.splits, minimum_edges_per_disease_relation=1),
+    )
 
     with pytest.raises(ValueError, match="fewer positives than minimum"):
         build_prediction_tasks(bundle, config)

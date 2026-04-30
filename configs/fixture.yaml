@@ -28,7 +28,7 @@ target_relations:
 splits:
   validation_fraction: 0.2
   test_fraction: 0.2
-  minimum_edges_per_disease_relation: 1
+  minimum_edges_per_disease_relation: 0
   negatives_per_positive: 5
 
 models:
