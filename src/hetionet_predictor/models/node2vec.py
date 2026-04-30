@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import random
 from collections import defaultdict
 
@@ -45,6 +46,8 @@ class Node2VecLinkPredictor(LinkPredictor):
 
     def fit(self, bundle: GraphBundle) -> "Node2VecLinkPredictor":
         self.adjacency = _undirected_adjacency(bundle)
+        if not self.adjacency:
+            raise ValueError("Node2VecLinkPredictor requires at least one node")
         walks = self._generate_walks(sorted(self.adjacency))
         self.model = Word2Vec(
             sentences=walks,
@@ -162,5 +165,5 @@ def _validate_positive_int(name: str, value: int) -> None:
 
 
 def _validate_positive_float(name: str, value: float) -> None:
-    if value <= 0.0:
-        raise ValueError(f"{name} must be positive")
+    if not math.isfinite(value) or value <= 0.0:
+        raise ValueError(f"{name} must be finite and positive")
