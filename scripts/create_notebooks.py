@@ -35,19 +35,27 @@ NOTEBOOKS = {
     ],
 }
 
+STARTER_CODE = (
+    "from pathlib import Path\n"
+    "from hetionet_predictor.config import load_config\n\n"
+    "config_path = Path('configs/default.yaml')\n"
+    "if not config_path.exists():\n"
+    "    config_path = Path('../configs/default.yaml')\n"
+    "config = load_config(config_path)\n"
+    "config"
+)
+
 
 def create_notebooks(output_dir: Path = Path("notebooks")) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     for filename, markdown_cells in NOTEBOOKS.items():
         notebook = nbf.v4.new_notebook()
-        notebook["cells"] = [nbf.v4.new_markdown_cell(text) for text in markdown_cells]
+        notebook["cells"] = [
+            nbf.v4.new_markdown_cell(text, id=f"{Path(filename).stem}-{index}")
+            for index, text in enumerate(markdown_cells)
+        ]
         notebook["cells"].append(
-            nbf.v4.new_code_cell(
-                "from pathlib import Path\n"
-                "from hetionet_predictor.config import load_config\n\n"
-                "config = load_config(Path('../configs/default.yaml'))\n"
-                "config"
-            )
+            nbf.v4.new_code_cell(STARTER_CODE, id=f"{Path(filename).stem}-setup")
         )
         nbf.write(notebook, output_dir / filename)
 
