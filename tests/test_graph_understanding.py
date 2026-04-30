@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from hetionet_predictor.data.hetionet_io import load_hetionet_json
 from hetionet_predictor.graph.understanding import disease_neighborhood_summary, global_summary
 
@@ -21,3 +23,10 @@ def test_disease_neighborhood_summary_reports_known_neighbors():
     assert summary.disease_id == "Disease::D1"
     assert summary.neighbor_counts_by_type["Compound"] == 2
     assert summary.relation_counts["DaG"] == 2
+
+
+def test_disease_neighborhood_summary_rejects_non_disease_node():
+    bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
+
+    with pytest.raises(ValueError, match="Expected Disease node"):
+        disease_neighborhood_summary(bundle, "Compound::C1")

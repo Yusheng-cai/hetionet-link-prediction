@@ -64,6 +64,8 @@ def disease_neighborhood_summary(
 ) -> DiseaseNeighborhoodSummary:
     if disease_id not in bundle.node_by_id:
         raise KeyError(f"Disease node not found: {disease_id}")
+    if bundle.node_by_id[disease_id].kind != "Disease":
+        raise ValueError(f"Expected Disease node: {disease_id}")
     graph = build_simple_projection(bundle)
     visited = {disease_id}
     queue: deque[tuple[str, int]] = deque([(disease_id, 0)])
