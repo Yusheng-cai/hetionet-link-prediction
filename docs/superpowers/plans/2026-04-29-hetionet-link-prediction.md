@@ -42,7 +42,8 @@ Create these files:
 - `docs/workflows/*.md`: short workflow guides.
 - `scripts/create_notebooks.py`: placeholder in Task 1, replaced by reproducible notebook scaffolder in Task 11.
 - `scripts/run_smoke.py`: placeholder in Task 1, replaced by end-to-end fixture smoke run in Task 12.
-- `configs/default.yaml`: disease panel, relations, model settings, split settings, output paths.
+- `configs/default.yaml`: real-project disease panel, relations, model settings, split settings, output paths.
+- `configs/fixture.yaml`: fixture disease panel for tests and smoke workflows.
 - `data/fixtures/tiny_hetionet.json`: deterministic test graph.
 - `src/hetionet_predictor/__init__.py`: package exports.
 - `src/hetionet_predictor/config.py`: config dataclasses and YAML loading.
@@ -812,6 +813,7 @@ git commit -m "feat: parse Hetionet graph fixtures"
 
 **Files:**
 - Create: `configs/default.yaml`
+- Create: `configs/fixture.yaml`
 - Create: `src/hetionet_predictor/config.py`
 - Test: `tests/test_config.py`
 
@@ -827,36 +829,63 @@ import pytest
 from hetionet_predictor.config import load_config
 
 
+def _valid_config_text(direction: str = "candidate_to_disease") -> str:
+    return f"""
+random_seed: 13
+data:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  github_json_bz2: data/raw/hetionet-v1.0.json.bz2
+  extracted_json: data/raw/hetionet-v1.0.0.json
+  processed_bundle: data/processed/hetionet-v1.0.0.bundle.pkl
+disease_panel: ["Disease::D1"]
+target_relations:
+  - name: compound_treats_disease
+    kind: CtD
+    candidate_type: Compound
+    direction: {direction}
+splits:
+  validation_fraction: 0.2
+  test_fraction: 0.2
+  minimum_edges_per_disease_relation: 1
+  negatives_per_positive: 5
+models: {{}}
+outputs: {{}}
+"""
+
+
 def test_load_default_config():
     config = load_config(Path("configs/default.yaml"))
 
     assert config.random_seed == 13
-    assert "Disease::D1" in config.disease_panel
+    assert "Disease::DOID:0050156" in config.disease_panel
+    assert "Disease::DOID:2377" in config.disease_panel
+    assert "Disease::D1" not in config.disease_panel
     assert config.target_relations[0].kind == "CtD"
     assert config.target_relations[0].direction == "candidate_to_disease"
 
 
+def test_load_fixture_config():
+    config = load_config(Path("configs/fixture.yaml"))
+
+    assert "Disease::D1" in config.disease_panel
+    assert "Disease::D2" in config.disease_panel
+    assert config.target_relations[0].kind == "CtD"
+
+
 def test_config_rejects_invalid_relation_direction(tmp_path):
     config_path = tmp_path / "bad.yaml"
-    config_path.write_text(
-        """
-random_seed: 13
-disease_panel: ["Disease::D1"]
-target_relations:
-  - name: bad
-    kind: CtD
-    candidate_type: Compound
-    direction: sideways
-splits:
-  validation_fraction: 0.2
-  test_fraction: 0.2
-models: {}
-outputs: {}
-""",
-        encoding="utf-8",
-    )
+    config_path.write_text(_valid_config_text(direction="sideways"), encoding="utf-8")
 
     with pytest.raises(ValueError, match="direction must be one of"):
+        load_config(config_path)
+
+
+def test_config_rejects_empty_yaml_with_path_context(tmp_path):
+    config_path = tmp_path / "empty.yaml"
+    config_path.write_text("", encoding="utf-8")
+
+    with pytest.raises(ValueError, match=rf"Invalid config {config_path}: empty"):
         load_config(config_path)
 ```
 
@@ -885,8 +914,11 @@ data:
   processed_bundle: data/processed/hetionet-v1.0.0.bundle.pkl
 
 disease_panel:
-  - Disease::D1
-  - Disease::D2
+  - Disease::DOID:0050156 # idiopathic pulmonary fibrosis
+  - Disease::DOID:2377 # multiple sclerosis
+  - Disease::DOID:14330 # Parkinson's disease
+  - Disease::DOID:9351 # diabetes mellitus
+  - Disease::DOID:8398 # osteoarthritis
 
 target_relations:
   - name: compound_treats_disease
@@ -928,6 +960,14 @@ models:
 outputs:
   results_dir: results
   reports_dir: reports
+```
+
+Create `configs/fixture.yaml` with the same shape as `configs/default.yaml`, but with:
+
+```yaml
+disease_panel:
+  - Disease::D1
+  - Disease::D2
 ```
 
 - [ ] **Step 4: Implement config loader**
@@ -990,37 +1030,127 @@ class ProjectConfig:
 def load_config(path: Path) -> ProjectConfig:
     if not path.exists():
         raise FileNotFoundError(f"Config file not found: {path}")
-    raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-    data = raw["data"]
-    splits = raw["splits"]
-    return ProjectConfig(
-        random_seed=int(raw["random_seed"]),
-        data=DataConfig(
-            raw_dir=Path(data["raw_dir"]),
-            processed_dir=Path(data["processed_dir"]),
-            github_json_bz2=Path(data["github_json_bz2"]),
-            extracted_json=Path(data["extracted_json"]),
-            processed_bundle=Path(data["processed_bundle"]),
-        ),
-        disease_panel=tuple(str(item) for item in raw["disease_panel"]),
-        target_relations=tuple(
-            TargetRelationConfig(
-                name=str(item["name"]),
-                kind=str(item["kind"]),
-                candidate_type=str(item["candidate_type"]),
-                direction=str(item["direction"]),
-            )
-            for item in raw["target_relations"]
-        ),
-        splits=SplitConfig(
-            validation_fraction=float(splits["validation_fraction"]),
-            test_fraction=float(splits["test_fraction"]),
-            minimum_edges_per_disease_relation=int(splits["minimum_edges_per_disease_relation"]),
-            negatives_per_positive=int(splits["negatives_per_positive"]),
-        ),
-        models=dict(raw["models"]),
-        outputs=dict(raw["outputs"]),
+    try:
+        loaded = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise _invalid(path, f"YAML parse error: {exc}") from exc
+
+    raw = _require_mapping(path, loaded, "root")
+    data = _require_mapping(path, _required(path, raw, "data"), "data")
+    splits = _require_mapping(path, _required(path, raw, "splits"), "splits")
+    target_relation_items = _require_sequence(
+        path,
+        _required(path, raw, "target_relations"),
+        "target_relations",
     )
+    target_relations = tuple(
+        _parse_target_relation(path, index, item)
+        for index, item in enumerate(target_relation_items)
+    )
+    return ProjectConfig(
+        random_seed=_as_int(path, "random_seed", _required(path, raw, "random_seed")),
+        data=DataConfig(
+            raw_dir=Path(str(_required(path, data, "data.raw_dir"))),
+            processed_dir=Path(str(_required(path, data, "data.processed_dir"))),
+            github_json_bz2=Path(str(_required(path, data, "data.github_json_bz2"))),
+            extracted_json=Path(str(_required(path, data, "data.extracted_json"))),
+            processed_bundle=Path(str(_required(path, data, "data.processed_bundle"))),
+        ),
+        disease_panel=tuple(
+            str(item)
+            for item in _require_sequence(
+                path,
+                _required(path, raw, "disease_panel"),
+                "disease_panel",
+            )
+        ),
+        target_relations=target_relations,
+        splits=SplitConfig(
+            validation_fraction=_as_float(
+                path,
+                "splits.validation_fraction",
+                _required(path, splits, "splits.validation_fraction"),
+            ),
+            test_fraction=_as_float(
+                path,
+                "splits.test_fraction",
+                _required(path, splits, "splits.test_fraction"),
+            ),
+            minimum_edges_per_disease_relation=_as_int(
+                path,
+                "splits.minimum_edges_per_disease_relation",
+                _required(path, splits, "splits.minimum_edges_per_disease_relation"),
+            ),
+            negatives_per_positive=_as_int(
+                path,
+                "splits.negatives_per_positive",
+                _required(path, splits, "splits.negatives_per_positive"),
+            ),
+        ),
+        models=dict(_require_mapping(path, _required(path, raw, "models"), "models")),
+        outputs=dict(_require_mapping(path, _required(path, raw, "outputs"), "outputs")),
+    )
+
+
+def _parse_target_relation(
+    path: Path,
+    index: int,
+    item: object,
+) -> TargetRelationConfig:
+    field = f"target_relations[{index}]"
+    relation = _require_mapping(path, item, field)
+    name = str(_required(path, relation, f"{field}.name"))
+    kind = str(_required(path, relation, f"{field}.kind"))
+    candidate_type = str(_required(path, relation, f"{field}.candidate_type"))
+    direction = str(_required(path, relation, f"{field}.direction"))
+    try:
+        return TargetRelationConfig(
+            name=name,
+            kind=kind,
+            candidate_type=candidate_type,
+            direction=direction,
+        )
+    except ValueError as exc:
+        raise _invalid(path, f"{field}.direction {exc}") from exc
+
+
+def _required(path: Path, mapping: dict[str, Any], field: str) -> Any:
+    key = field.rsplit(".", maxsplit=1)[-1]
+    if key not in mapping:
+        raise _invalid(path, f"missing required field {field}")
+    return mapping[key]
+
+
+def _require_mapping(path: Path, value: object, field: str) -> dict[str, Any]:
+    if value is None:
+        raise _invalid(path, "empty YAML" if field == "root" else f"{field} must be a mapping")
+    if not isinstance(value, dict):
+        raise _invalid(path, f"{field} must be a mapping")
+    return value
+
+
+def _require_sequence(path: Path, value: object, field: str) -> list[Any]:
+    if not isinstance(value, list):
+        raise _invalid(path, f"{field} must be a list")
+    return value
+
+
+def _as_int(path: Path, field: str, value: object) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError) as exc:
+        raise _invalid(path, f"{field} must be an integer") from exc
+
+
+def _as_float(path: Path, field: str, value: object) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError) as exc:
+        raise _invalid(path, f"{field} must be a number") from exc
+
+
+def _invalid(path: Path, message: str) -> ValueError:
+    return ValueError(f"Invalid config {path}: {message}")
 ```
 
 - [ ] **Step 5: Run config tests**
@@ -1038,7 +1168,7 @@ Expected: PASS.
 Run:
 
 ```bash
-git add configs/default.yaml src/hetionet_predictor/config.py tests/test_config.py
+git add configs/default.yaml configs/fixture.yaml src/hetionet_predictor/config.py tests/test_config.py
 git commit -m "feat: add experiment configuration"
 ```
 
@@ -1231,7 +1361,7 @@ from hetionet_predictor.tasks.splits import build_prediction_tasks, split_target
 
 def test_build_prediction_tasks_resolves_positive_edges():
     bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
-    config = load_config(Path("configs/default.yaml"))
+    config = load_config(Path("configs/fixture.yaml"))
 
     tasks = build_prediction_tasks(bundle, config)
 
@@ -1244,7 +1374,7 @@ def test_build_prediction_tasks_resolves_positive_edges():
 
 def test_split_target_edges_removes_held_out_edges_from_training_graph():
     bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
-    config = load_config(Path("configs/default.yaml"))
+    config = load_config(Path("configs/fixture.yaml"))
     tasks = build_prediction_tasks(bundle, config)
 
     split = split_target_edges(bundle, tasks, validation_fraction=0.0, test_fraction=1.0, seed=13)
@@ -1588,7 +1718,7 @@ from hetionet_predictor.tasks.splits import build_prediction_tasks, split_target
 
 def test_spectral_predictor_scores_candidates():
     bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
-    config = load_config(Path("configs/default.yaml"))
+    config = load_config(Path("configs/fixture.yaml"))
     tasks = build_prediction_tasks(bundle, config)
     split = split_target_edges(bundle, tasks, validation_fraction=0.0, test_fraction=0.0, seed=13)
     task = next(task for task in tasks if task.name == "compound_treats_disease:Disease::D1")
@@ -1783,7 +1913,7 @@ from hetionet_predictor.tasks.splits import build_prediction_tasks
 
 def test_node2vec_predictor_scores_candidates():
     bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
-    config = load_config(Path("configs/default.yaml"))
+    config = load_config(Path("configs/fixture.yaml"))
     task = next(
         task
         for task in build_prediction_tasks(bundle, config)
@@ -2020,7 +2150,7 @@ def test_gcn_predictor_scores_candidates_when_pyg_available():
     if not pyg_available():
         pytest.skip("PyTorch Geometric is not installed")
     bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
-    config = load_config(Path("configs/default.yaml"))
+    config = load_config(Path("configs/fixture.yaml"))
     task = next(
         task
         for task in build_prediction_tasks(bundle, config)
@@ -2342,7 +2472,7 @@ def test_write_disease_report(tmp_path):
         disease_id="Disease::D1",
         predictions=[prediction],
         output_dir=tmp_path,
-        run_metadata={"config": "configs/default.yaml", "snapshot": "fixture"},
+        run_metadata={"config": "configs/fixture.yaml", "snapshot": "fixture"},
     )
 
     text = Path(report_path).read_text(encoding="utf-8")
@@ -2652,7 +2782,7 @@ from hetionet_predictor.tasks.splits import build_prediction_tasks, split_target
 
 def run_smoke(output_dir: Path = Path("reports/smoke")) -> dict[str, object]:
     bundle = load_hetionet_json(Path("data/fixtures/tiny_hetionet.json"))
-    config = load_config(Path("configs/default.yaml"))
+    config = load_config(Path("configs/fixture.yaml"))
     tasks = build_prediction_tasks(bundle, config)
     split = split_target_edges(
         bundle,
@@ -2680,7 +2810,7 @@ def run_smoke(output_dir: Path = Path("reports/smoke")) -> dict[str, object]:
         disease_id=task.disease_id,
         predictions=predictions,
         output_dir=output_dir,
-        run_metadata={"config": "configs/default.yaml", "snapshot": "tiny fixture"},
+        run_metadata={"config": "configs/fixture.yaml", "snapshot": "tiny fixture"},
     )
     ranking_rows = sum(len(prediction.ranked) for prediction in predictions)
     return {"report_path": report_path, "ranking_rows": ranking_rows}
