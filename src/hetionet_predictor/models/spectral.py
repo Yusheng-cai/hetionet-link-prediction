@@ -34,6 +34,10 @@ class SpectralLinkPredictor(LinkPredictor):
         if matrix.shape[0] <= 2:
             self.embeddings = matrix.toarray()
             return self
+        if matrix.nnz == 0:
+            components = min(self.dimensions, matrix.shape[0] - 1, matrix.shape[1] - 1)
+            self.embeddings = np.zeros((len(node_ids), max(1, components)), dtype=float)
+            return self
         components = min(self.dimensions, matrix.shape[0] - 1, matrix.shape[1] - 1)
         svd = TruncatedSVD(n_components=max(1, components), random_state=13)
         self.embeddings = svd.fit_transform(matrix)
@@ -42,11 +46,18 @@ class SpectralLinkPredictor(LinkPredictor):
     def score(self, task: PredictionTask) -> PredictionTable:
         if self.embeddings is None:
             raise RuntimeError("SpectralLinkPredictor.fit must be called before score")
+        missing_candidates = tuple(
+            candidate_id
+            for candidate_id in task.candidate_ids
+            if candidate_id not in self.node_to_index
+        )
+        if missing_candidates:
+            missing = ", ".join(missing_candidates)
+            raise KeyError(f"Task candidates not present in spectral embeddings: {missing}")
         disease_vector = self._vector(task.disease_id)
         scores = {
             candidate_id: _cosine(disease_vector, self._vector(candidate_id))
             for candidate_id in task.candidate_ids
-            if candidate_id in self.node_to_index
         }
         nearest = sorted(scores.items(), key=lambda item: (-item[1], item[0]))[:10]
         return PredictionTable(
